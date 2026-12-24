@@ -177,6 +177,7 @@ document.addEventListener("input",function(ev){
   .nota.stop { border-left-color:var(--accent-red); background:var(--accent-red-bg); }
   .nota.ok { border-left-color:var(--accent-green); background:var(--accent-green-bg); }
   .nota strong { color:var(--text-primary); }
+  .nota .pg, .rx-stato .pg, .rx-passo .pg { white-space:normal; }   /* i rimandi lunghi vanno a capo: a 320 px uscivano di lato */
   .passo { display:flex; gap:10px; padding:8px 0; border-bottom:1px dashed var(--border); }
   .passo:last-child { border-bottom:none; }
   .passo .ico { flex:0 0 22px; font-weight:700; color:var(--accent-blue); text-align:center; }
@@ -248,6 +249,7 @@ html.js.motore-ko #nomotore{display:block}
   <div class="meta-row">
     <span class="meta-chip"><strong>Fonte</strong> 2026 ESC Guidelines for the management of heart failure</span>
     <span class="meta-chip"><strong>Da</strong> Tab. 11 (pp. 36–37) · Rec. Table 5 (pp. 37–38) · Tab. S4–S9 (Suppl. pp. 10–20)</span>
+    <span class="meta-chip"><strong>Accanto</strong> 2026 ESC su cuore e rene (p. 44) · schede tecniche di finerenone, dapagliflozin ed empagliflozin</span>
     <span class="meta-chip"><strong>Non</strong> sostituisce il giudizio clinico né la scheda tecnica</span>
   </div>
 </header>
@@ -265,7 +267,7 @@ html.js.motore-ko #nomotore{display:block}
 <div class="card">
   <div class="row">
     <span class="fl">LVEF <small>%</small></span>
-    <input type="text" autocomplete="off" id="lvef" min="5" max="80" step="1" inputmode="numeric" placeholder="es. 32">
+    <input type="text" autocomplete="off" id="lvef" min="5" max="90" step="1" inputmode="numeric" placeholder="es. 32">
     <span class="fl">NYHA</span>
     <span class="seg">
       <label><input type="radio" name="nyha" value="1"><span>I</span></label>
@@ -317,6 +319,7 @@ html.js.motore-ko #nomotore{display:block}
     <label class="chk"><input type="checkbox" id="cNoBb"><span>Beta-bloccante non tollerato</span></label>
     <label class="chk"><input type="checkbox" id="cGravidanza"><span>Gravidanza, rischio di gravidanza o allattamento</span></label>
     <label class="chk"><input type="checkbox" id="cDm1"><span>Diabete di tipo 1</span></label>
+    <label class="chk"><input type="checkbox" id="cRene"><span>Malattia renale con albuminuria e diabete di tipo 2<small>con il finerenone vale lo schema del rene: massimo 20 mg</small></span></label>
     <label class="chk"><input type="checkbox" id="cNero"><span>Paziente nero auto-identificato</span></label>
     <label class="chk"><input type="checkbox" id="cStenosi"><span>Stenosi bilaterale delle arterie renali</span></label>
   </div>
@@ -376,8 +379,8 @@ html.js.motore-ko #nomotore{display:block}
 </div>
 
 <div class="foot">
-  <strong>Fonte:</strong> 2026 ESC Guidelines for the management of heart failure — Tab. 11 (dosi iniziali e target, pp. 36–37), Recommendation Table 5 (pp. 37–38), Recommendation Table 18 (p. 65), §6.1 (pp. 32–35), §10.3 (p. 66), §8.2.1 (p. 54) e Supplementary data, Tab. S4–S9 (pp. S10–S20).<br><br>
-  Strumento personale di studio e consultazione: <strong>non sostituisce il giudizio clinico né la scheda tecnica</strong>. Ogni numero mostrato viene dalla linea guida, con la pagina accanto; dove la linea guida non dice, lo strumento lo dichiara e non inventa. Le dosi per fascia di eGFR delle singole molecole <strong>non sono pubblicate</strong> dalla fonte.
+  <strong>Fonte:</strong> 2026 ESC Guidelines for the management of heart failure — Tab. 11 (dosi iniziali e target, pp. 36–37), Recommendation Table 5 (pp. 37–38), Recommendation Table 18 (p. 65), §6.1 (pp. 32–35), §10.3 (p. 66), §8.2.1 (p. 54) e Supplementary data, Tab. S4–S9 (pp. S10–S20). Accanto, dove è scritto: 2026 ESC Guidelines su malattia cardiovascolare e renale, Recommendation Table 15 (p. 39) e 18 (p. 44), e le schede tecniche di finerenone (4.1–4.4), dapagliflozin ed empagliflozin (4.2), lette il 24/12/2026.<br><br>
+  Strumento personale di studio e consultazione: <strong>non sostituisce il giudizio clinico né la scheda tecnica</strong>. Ogni numero mostrato viene dalla linea guida o dalla scheda tecnica, con la pagina o il paragrafo accanto; dove la fonte non dice, lo strumento lo dichiara e non inventa. Le dosi per fascia di eGFR delle singole molecole <strong>non sono pubblicate</strong> dalla linea guida, tranne quelle del finerenone.
 </div>
 
 </div>
@@ -424,7 +427,7 @@ html.js.motore-ko #nomotore{display:block}
 
   /* Fenotipo: HFrEF con LVEF <50%, HFpEF da 50% in su (p. 16). */
   function fenotipo(lvef) {
-    if (lvef === null || !isFinite(lvef)) return null;
+    if (lvef === null || !isFinite(lvef) || impossibile("lvef", lvef)) return null;   /* 300 non è un HFpEF */
     return lvef < 50 ? "HFrEF" : "HFpEF";
   }
 
@@ -434,9 +437,10 @@ html.js.motore-ko #nomotore{display:block}
     if (!d) return null;
     if (d.perEgfr) {
       if (s.egfr === null) return null;
+      if (s.renale) return [20, 20];      /* schema del rene: 20 mg e' il massimo (scheda tecnica 4.2) */
       return s.egfr <= 60 ? [20, 20] : [40, 40];
     }
-    if (d.tPeso && s.peso !== null && s.peso > 85) return d.tPeso;
+    if (d.tPeso && s.peso !== null && s.peso > 85 && !impossibile("peso", s.peso)) return d.tPeso;
     return d.t;
   }
   function partenza(chiave, s) {
@@ -471,61 +475,175 @@ html.js.motore-ko #nomotore{display:block}
       prossima = t[0];
       for (var i = 0; i < d.scala.length; i++) if (d.scala[i] > dose) { prossima = d.scala[i]; break; }
     } else {
-      prossima = dose * 2;
+      /* il finerenone ha tre gradini, 10, 20 e 40 mg: da 15 si va a 20, non a 30 */
+      prossima = d.perEgfr && dose > 5 ? (dose < 10 ? 10 : dose < 20 ? 20 : 40) : dose * 2;
       if (prossima > t[0]) prossima = t[0];
     }
     return { stato:"sotto target", dose:dose, prossima:prossima, target:t };
   }
 
-  /* Rene e potassio: le soglie sono di CLASSE, non della molecola (S4, S5,
-     S8, S9). La fonte non pubblica una dose per fascia di eGFR, tranne il
-     finerenone. */
-  function reneRaas(s, arni) {
-    var a = [];
-    if (s.k !== null && s.k > 5.5) a.push({ g:"stop", frena:true, t:"K⁺ sopra 5.5 mmol/L: <b>sospendere</b> e chiedere il parere dello specialista <span class='pg'>Suppl. p. S12</span>" });
-    else if (s.k !== null && s.k > 5.2) a.push({ g:"avviso", t:"K⁺ sopra 5.2 mmol/L: cautela e parere specialistico prima di avviare o aumentare <span class='pg'>Suppl. p. S10</span>" });
-    if (s.egfr !== null && s.egfr < 20) a.push({ g:"stop", frena:true, t:"eGFR sotto 20: <b>sospendere</b> e chiedere il parere dello specialista <span class='pg'>Suppl. p. S12</span>" });
-    else if (s.egfr !== null && s.egfr < 30) a.push({ g:"avviso", t:"eGFR sotto 30: cautela e parere specialistico; si può considerare anche più in basso, con controllo stretto dell'eGFR dopo l'avvio <span class='pg'>Suppl. p. S10</span>" });
-    if (s.aki) a.push({ g:"stop", frena:true, t:"Danno renale acuto: sospensione temporanea se l'eGFR scende sotto 15 <span class='pg'>p. 35</span>" });
-    if (arni) {
-      if (s.pas !== null && s.pas < 90) a.push({ g:"stop", t:"PAS sotto 90 mmHg: controindicazione all'ARNI <span class='pg'>Suppl. p. S12</span>" });
-      else if (s.pas !== null && s.pas < 100) a.push({ g:"avviso", t:"PAS sotto 100 mmHg: il testo chiede cautela con ARNI e MRA <span class='pg'>p. 33</span>; le Tab. S4 e S5 mettono la soglia a 90 mmHg" });
-      if (s.egfr !== null && s.egfr >= 30 && s.egfr <= 60) a.push({ g:"info", t:"eGFR 30–60: partenza ridotta opzionale <b>24/26 mg ×2/die</b> <span class='pg'>Tab. 11, nota c, p. 37</span>" });
-    } else if (s.pas !== null && s.pas < 90) {
-      a.push({ g:"avviso", t:"PAS sotto 90 mmHg: ipotensione severa, cautela e parere specialistico <span class='pg'>Suppl. p. S10</span>" });
+  /* Rene, potassio, pressione e cautele. Le soglie sono di CLASSE, non della
+     molecola (S4, S5, S8, S9), tranne quelle che dà la scheda tecnica.
+     Ogni avviso può portare «b», cioè che cosa fa al passo della dose:
+       stop   non si avvia e non si aumenta: la fonte controindica, dimezza,
+              sospende, o la scheda tecnica non fa iniziare;
+       spec   la fonte lo elenca fra «Cautions/seek specialist advice»: prima
+              di avviare o di salire, lo specialista;
+       resta  chi lo prende resta alla dose di ora.
+     «w» ordina più stop insieme (3 sospendere, 2 scendere, 1 gli altri);
+     «tit» è il titolo, quando quello generico non basta; «lieve» è uno spec
+     che lascia iniziare: cede il titolo a ogni altro motivo e a un dato che
+     manca. «avvio» è vero se la classe non è in corso: nessuna molecola
+     scelta, o nessuna dose scritta. */
+  function sup(p) { return " <span class='pg'>Suppl. p. " + p + "</span>"; }
+  function pag(p) { return " <span class='pg'>" + p + "</span>"; }
+  function rcp(p) { return " <span class='pg'>scheda tecnica, " + p + "</span>"; }
+  var CKD44 = "ESC 2026 cuore e rene, Rec. Table 18, p. 44";
+  function danno(s, avvio, tit) {
+    return { g:"stop", b:"stop", w:(s.egfr !== null && s.egfr < 15 ? 3 : 1.5), azione:"valutare una sospensione temporanea", tit:avvio ? null : tit, t:"Danno renale acuto: a chi lo prende già può servire una sospensione temporanea, con l'eGFR sotto 15" + pag("p. 35") + (avvio ? ". Non è il momento di avviarlo" : "") };
+  }
+
+  /* quello che per un sartano chiede lo specialista come per un ACE-inibitore (S10, S11) */
+  function raasCauto(s) {
+    return (s.k !== null && s.k > 5.2) || (s.egfr !== null && s.egfr < 30) || (s.pas !== null && s.pas < 90) || s.nyha === 4 || s.esac;
+  }
+
+  function reneRaas(s, mol, avvio) {
+    var a = [], arni = mol === "arni", arb = !!(mol && FARMACI[mol].cl === "arb"), cauta = arni ? "S12" : "S10";
+    if (s.k !== null && s.k > 5.5) a.push({ g:"stop", b:"stop", w:3, t:avvio
+      ? "K⁺ sopra 5.5 mmol/L: non si avvia. Sopra 5.2 la fonte vuole già il parere dello specialista" + sup(cauta)
+      : "K⁺ sopra 5.5 mmol/L: <b>sospendere</b> e chiedere il parere dello specialista" + sup("S12") + (arni ? ". La riga è scritta per ACE-inibitori e sartani: per l'ARNI la fonte dice di ridurre o sospendere per il tempo necessario" + pag("p. 35") + ", o di dimezzare se il rialzo resta dopo aver rivisto gli altri farmaci" + sup("S13") : "") });
+    else if (s.k !== null && s.k > 5.2) a.push({ g:"avviso", b:"spec", t:"K⁺ sopra 5.2 mmol/L: cautela e parere specialistico prima di avviare o aumentare" + sup(cauta) });
+
+    /* fra 15 e 29 la ESC 2026 su cuore e rene lascia considerare ACE-inibitore o sartano, solo nell'HFrEF */
+    var basso = !arni && s.egfr !== null && s.egfr >= 15 && s.egfr < 20 && fenotipo(s.lvef) === "HFrEF"
+      ? "Su cuore e rene: nell'HFrEF, con eGFR fra 15 e 29, un ACE-inibitore o un sartano si può considerare " + corPill("IIb", "C") + pag("ESC 2026 cuore e rene, Rec. Table 15, p. 39") : "";
+    if (s.egfr !== null && s.egfr < 30 && arni && !avvio) a.push({ g:"avviso", b:"stop", w:1, tit:"<b>Non aumentare.</b> Continuare si può considerare: decide lo specialista.",
+      t:"eGFR sotto 30 con l'ARNI già in corso: continuarlo è da considerare " + corPill("IIa", "C") + ", se l'eGFR in tutto non è calato di più del 50% e il potassio non supera 5.5 mmol/L" + pag(CKD44) + (s.egfr < 20 ? ". La riga «sospendere sotto 20» è scritta per ACE-inibitori e sartani" + sup("S12") : "") });
+    else if (s.egfr !== null && s.egfr < 20) a.push(avvio && basso
+      ? { g:"avviso", b:"spec", t:"eGFR fra 15 e 20, e le due linee guida ESC non dicono la stessa cosa. Sullo scompenso: sotto 20 ACE-inibitori e sartani si sospendono" + sup("S12") + ". " + basso }
+      : avvio
+      ? { g:"stop", b:"stop", w:1.15, t:"eGFR sotto 20: non si avvia senza lo specialista. " + (arni ? "La cautela comincia sotto 30" + sup("S12") : "Sotto questa soglia ACE-inibitori e sartani si sospendono" + sup("S12")) }
+      : basso
+      ? { g:"avviso", b:"stop", w:1.15, tit:"<b>Non aumentare.</b> Se continuare lo decide lo specialista.", t:"eGFR fra 15 e 20, e le due linee guida ESC non dicono la stessa cosa. Sullo scompenso: sotto 20 si sospende e si chiede il parere dello specialista" + sup("S12") + ". " + basso }
+      : { g:"stop", b:"stop", w:3, t:"eGFR sotto 20: <b>sospendere</b> e chiedere il parere dello specialista" + sup("S12") + (!arni && s.egfr >= 15 && fenotipo(s.lvef) === null ? ". Con una LVEF sotto 50% il consiglio cambia: scrivila" : "") });
+    else if (s.egfr !== null && s.egfr < 30) a.push({ g:"avviso", b:"spec", t:"eGFR sotto 30: cautela e parere specialistico" + (arni ? sup("S12") : "; si può considerare anche più in basso, con controllo stretto dell'eGFR dopo l'avvio" + sup("S10")) });
+
+    if (s.aki) a.push(danno(s, avvio));
+    if (s.ipoperf) a.push({ g:"stop", b:"stop", w:1.2, t:"Ipoperfusione d'organo: con una grave instabilità emodinamica la fonte consiglia di sospendere per un periodo ACE-inibitore, ARNI o sartano" + pag("p. 35") });
+    if (s.nyha === 4 || s.esac) a.push({ g:"avviso", b:"spec", t:(s.nyha === 4 ? "NYHA IV" : "Esacerbazione in corso o recente") + ": fuori dall'ospedale la fonte chiede il parere dello specialista; in ospedale si avvia dopo la stabilizzazione, meglio se prima della dimissione" + sup(arni ? "S13" : "S11") });
+    if (s.tosse && mol && FARMACI[mol].cl === "acei") a.push({ g:"avviso", b:"stop", w:1.1, tit:(avvio ? "<b>Non avviare un ACE-inibitore.</b>" : "<b>Non aumentare.</b>") + " Se la tosse dà fastidio e viene davvero dall'ACE-inibitore, la fonte raccomanda di passare a un sartano." + (raasCauto(s) ? " Prima, però, il parere dello specialista: gli altri motivi sono qui sotto." : ""),
+      t:"Tosse da ACE-I: non sempre obbliga a smettere. Se dà fastidio ed è provato che viene da lì (passa quando si sospende e torna quando si riprende), la sostituzione con un ARB è raccomandata. Prima si esclude un edema polmonare" + sup("S11") });
+
+    if (s.pas !== null && s.pas < 90) {
+      if (arni) a.push({ g:"stop", b:"stop", w:1.1, t:"PAS sotto 90 mmHg: controindicazione all'ARNI" + sup("S12") + (avvio ? "" : ". Se non dà sintomi, di solito la terapia in corso non si cambia; se ne dà, si rivedono prima gli altri vasodilatatori e, se non c'è congestione, il diuretico, poi si chiede allo specialista" + sup("S13")) });
+      else a.push({ g:"avviso", b:"spec", t:"PAS sotto 90 mmHg: ipotensione severa, cautela e parere specialistico" + sup("S10") + (mol ? "" : "; per l'ARNI è una controindicazione" + sup("S12")) });
+    } else if (s.pas !== null && s.pas < 100 && !arb) a.push({ g:"avviso", t:"PAS sotto 100 mmHg: il testo chiede cautela con ACE-inibitori e ARNI" + pag("p. 33") + "; le Tab. S4 e S5 mettono la soglia a 90 mmHg" });
+
+    if (arni && avvio) {
+      a.push({ g:"stop", t:"<b>Se prende un ACE-inibitore, prima si sospende e si aspettano almeno 36 ore</b>, per il rischio di angioedema" + pag("p. 33") + sup("S12") });
+      a.push({ g:"info", t:"Da quale dose si parte" + sup("S13") + ": <b>49/51 mg ×2/die</b> se prendeva un ACE-inibitore o un sartano a dose piena; <b>24/26 mg ×2/die</b> se la dose non era piena; l'una o l'altra, secondo il quadro clinico, se non ne prendeva" + (s.pas !== null && s.pas >= 100 && s.pas <= 110 ? ". Con PAS fra 100 e 110 mmHg la fonte considera la partenza ridotta" : "") });
     }
+    if (mol && FARMACI[mol].cl === "acei" && !avvio) a.push({ g:"info", t:"Se poi si passa all'ARNI: almeno <b>36 ore</b> dopo l'ultima dose dell'ACE-inibitore, per il rischio di angioedema" + pag("p. 33") + sup("S12") });
+    if (arni && s.egfr !== null && s.egfr >= 30 && s.egfr <= 60) a.push({ g:"info", t:"eGFR 30–60: partenza ridotta opzionale <b>24/26 mg ×2/die</b>" + pag("Tab. 11, nota c, p. 37") });
+    else if (arni && avvio && s.egfr !== null && s.egfr < 30) a.push({ g:"info", t:"Se lo specialista decide di sì: nella malattia renale cronica la fonte considera la partenza ridotta, <b>24/26 mg ×2/die</b>" + sup("S13") });
     return a;
   }
-  function reneMra(s, chiave) {
-    var a = [], tipo = chiave && FARMACI[chiave] ? FARMACI[chiave].tipo : null;
-    var soglia = tipo === "non steroideo" ? 25 : 30;
-    if (s.k !== null && s.k > 6.0) a.push({ g:"stop", frena:true, t:"K⁺ sopra 6.0 mmol/L: <b>interrompere subito</b> l'MRA e chiedere il parere dello specialista <span class='pg'>Suppl. p. S18</span>" });
-    else if (s.k !== null && s.k > 5.5) a.push({ g:"avviso", frena:true, t:"K⁺ sopra 5.5 mmol/L: <b>dimezzare</b> la dose e ricontrollare da vicino <span class='pg'>Suppl. p. S18</span>" });
-    else if (s.k !== null && s.k > 5.0) a.push({ g:"avviso", t:"K⁺ sopra 5.0 mmol/L prima dell'avvio: cautela e parere specialistico <span class='pg'>Suppl. p. S18</span>" });
-    if (s.egfr !== null && s.egfr < 20) a.push({ g:"stop", frena:true, t:"eGFR sotto 20: l'MRA si sospende <span class='pg'>Suppl. p. S17</span>" });
-    else if (s.egfr !== null && s.egfr < soglia) a.push({ g:"avviso", t:"eGFR sotto " + soglia + " (MRA " + (tipo || "steroideo") + "): cautela e parere specialistico <span class='pg'>Suppl. p. S18</span>" });
-    if (s.egfr !== null && s.egfr < 25) a.push({ g:"info", t:"Il testo ricorda che gli MRA non sono stati testati sotto 25 mL/min/1.73 m² <span class='pg'>p. 32</span>" });
-    return a;
-  }
-  function reneSglt(s) {
+
+  function reneMra(s, mol, avvio, dose) {
+    if (mol === "finerenone") return reneFinerenone(s, avvio, dose);
     var a = [];
-    if (s.egfr !== null && s.egfr < 20) a.push({ g:"avviso", frena:true, t:"eGFR sotto 20: <b>non si avvia</b>; se scende sotto 20 in corso di terapia si cercano altre cause e la prosecuzione è consigliata, con stretto monitoraggio <span class='pg'>Suppl. pp. S19–S20</span>" });
-    if (s.pas !== null && s.pas < 95) a.push({ g:"avviso", t:"PAS sotto 95 mmHg: cautela e parere specialistico <span class='pg'>Suppl. p. S19</span>" });
-    if (s.dm1) a.push({ g:"stop", frena:true, t:"Diabete di tipo 1: non indicati, per il rischio di chetoacidosi <span class='pg'>p. 66</span>" });
-    if (s.aki) a.push({ g:"stop", frena:true, t:"Danno renale acuto: sospensione temporanea se l'eGFR scende sotto 15 <span class='pg'>p. 35</span>" });
+    if (s.k !== null && s.k > 5.5 && avvio) a.push({ g:"stop", b:"stop", w:3, t:"K⁺ sopra 5.5 mmol/L: non si avvia. Sopra 5.0 la fonte vuole già il parere dello specialista" + sup("S18") });
+    else if (s.k !== null && s.k > 6.0) a.push({ g:"stop", b:"stop", w:3, azione:"interrompere", t:"K⁺ sopra 6.0 mmol/L: <b>interrompere subito</b> l'MRA e chiedere il parere dello specialista" + sup("S18") });
+    else if (s.k !== null && s.k > 5.5) a.push({ g:"avviso", b:"stop", w:2, t:"K⁺ sopra 5.5 mmol/L: <b>dimezzare</b> la dose e ricontrollare da vicino" + sup("S18") + "; per prima cosa si ripete il potassio" + pag("p. 32") });
+    else if (s.k !== null && s.k > 5.0) a.push(avvio
+      ? { g:"avviso", b:"spec", t:"K⁺ sopra 5.0 mmol/L prima dell'avvio: cautela e parere specialistico" + sup("S18") }
+      : { g:"avviso", b:"resta", t:"K⁺ sopra 5.0 mmol/L: non si sale, e si ripete il potassio. <b>È una scelta prudente nostra:</b> a questo livello la fonte chiede cautela prima dell'avvio e dice di dimezzare solo sopra 5.5; su chi lo prende già tace" + sup("S18") });
+    else if (s.k === 5.0 && avvio) a.push({ g:"avviso", t:"K⁺ 5.0 mmol/L: per il testo la cautela all'avvio comincia da qui" + pag("p. 32") + ", per la Tab. S8 da sopra 5.0" + sup("S18") });
+
+    if (s.egfr !== null && s.egfr < 20) a.push({ g:"stop", b:"stop", w:3, t:(avvio ? "eGFR sotto 20: non si avvia; sotto questa soglia l'MRA si sospende" : "eGFR sotto 20: l'MRA si sospende") + sup("S17") });
+    else if (s.egfr !== null && s.egfr >= 25 && s.egfr < 30 && !mol && fenotipo(s.lvef) === "HFpEF") a.push({ g:"avviso", t:"eGFR sotto 30: per spironolattone ed eplerenone cautela e parere specialistico; il finerenone si può iniziare da 25 in su" + sup("S18") + rcp("4.2") });
+    else if (s.egfr !== null && s.egfr < 30) a.push({ g:"avviso", b:"spec", t:"eGFR sotto 30 (MRA steroideo): cautela e parere specialistico" + sup("S18") });
+    if (s.egfr !== null && s.egfr < 25) a.push({ g:"info", t:"Il testo ricorda che gli MRA non sono stati testati sotto 25 mL/min/1.73 m²" + pag("p. 32") });
+    if (s.aki) a.push(danno(s, avvio));
     return a;
   }
+
+  /* Il finerenone ha una scheda tecnica con soglie sue: valgono insieme a
+     quelle della ESC 2026, e fra le due governa la più prudente. Due schemi:
+     scompenso con LVEF da 40% in su (arrivo 40 mg, Tab. 3 e 4), e malattia
+     renale con albuminuria e diabete di tipo 2 (arrivo 20 mg, Tab. 1 e 2).
+     Se ci sono tutti e due vale quello del rene: scelta nostra. */
+  function reneFinerenone(s, avvio, dose) {
+    var a = [], r = !!s.renale, k = s.k, e = s.egfr;
+    /* il titolo manda allo steroideo solo se lo steroideo si può iniziare: con
+       potassio, rene o danno acuto fuori soglia vince quel motivo (S17, S18) */
+    var steroideoNo = (k !== null && k > 5.0) || (e !== null && e < 25) || s.aki;
+    if (s.lvef !== null && s.lvef < 40) a.push({ g:"stop", b:"stop", w:avvio ? (steroideoNo ? 0.9 : 4) : 1.7,
+      tit:avvio ? "<b>Non avviare il finerenone.</b> Con LVEF sotto 40% l'MRA è spironolattone o eplerenone" + (e !== null && e < 30 ? ", ma con questo eGFR prima serve il parere dello specialista." : ".") : "<b>Non aumentare.</b> Con LVEF sotto 40% l'MRA è spironolattone o eplerenone: va rivisto con lo specialista.",
+      t:"Nello scompenso il finerenone ha l'indicazione da LVEF 40% in su" + rcp("4.1") + "; nell'HFrEF la raccomandazione è per l'MRA steroideo " + corPill("I", "A") + pag("Rec. Table 5, p. 37") + ". Uno solo dei due, mai insieme" + rcp("4.4") });
+    else if (s.lvef !== null && s.lvef < 50) {
+      var q = "LVEF 40–49%: la scheda tecnica ammette il finerenone" + rcp("4.1") + ", ma per la ESC 2026 è un HFrEF, e lì la raccomandazione è per spironolattone o eplerenone " + corPill("I", "A") + pag("Rec. Table 5, p. 37") + ". Uno solo dei due";
+      if (avvio && !r && !(e !== null && e < 30)) a.push({ g:"avviso", b:"spec", tit:"<b>Prima si guarda lo steroideo.</b> Con LVEF 40–49% la ESC 2026 chiede spironolattone o eplerenone.", t:q + ". Con una malattia renale cronica ed eGFR da 25 in su, la ESC su cuore e rene ammette tutti e due i tipi " + corPill("IIa", "B1") + ", ma lo steroideo solo sopra 30" + pag("ESC 2026 cuore e rene, Rec. Table 15, p. 39 e nota c, p. 40") + "; nell'HFrEF con eGFR da 30 in su lo steroideo è " + corPill("I", "A") + " anche lì" });
+      else a.push({ g:"info", t:q + ": quale " + (avvio ? "usare" : "tenere") + " lo decide chi segue lo scompenso" + (avvio && (r || e >= 25) && !(e !== null && e < 25) ? ". Nella malattia renale cronica, con LVEF da 40% ed eGFR da 25 in su, la ESC su cuore e rene li considera tutti e due " + corPill("IIa", "B1") + pag("ESC 2026 cuore e rene, p. 39") + (e !== null && e < 30 ? "; sotto 30, però, lo steroideo chiede prima lo specialista" + sup("S18") : "") : "") });
+    }
+
+    if (k !== null && avvio) {
+      if (k > 5.0) a.push({ g:"stop", b:"stop", w:3, t:"K⁺ sopra 5.0 mmol/L: il finerenone <b>non si inizia</b>" + rcp("4.2") + "; la ESC chiede cautela e il parere dello specialista" + sup("S18") });
+      else if (r && k > 4.8) a.push({ g:"avviso", b:"spec", lieve:true, tit:"<b>Si può considerare,</b> con più controlli del potassio.", t:"K⁺ fra 4.8 e 5.0 mmol/L: nello schema del rene l'inizio si può considerare, con altri prelievi nelle prime 4 settimane" + rcp("4.2") });
+      else if (k === 5.0) a.push({ g:"avviso", t:"K⁺ 5.0 mmol/L: la scheda tecnica lascia iniziare" + rcp("4.2") + ", per il testo della ESC la cautela comincia da qui" + pag("p. 32") });
+    } else if (k !== null && r) {
+      if (k > 5.5) a.push({ g:"stop", b:"stop", w:3, t:"K⁺ sopra 5.5 mmol/L, schema del rene: <b>sospendere</b>. Si può ricominciare con 10 mg quando torna a 5.0 o meno" + rcp("4.2, Tab. 2") });
+      else if (k > 4.8) a.push({ g:"avviso", b:"resta", t:"K⁺ fra 4.8 e 5.5 mmol/L, schema del rene: la dose resta quella" + rcp("4.2, Tab. 2") + (k === 5.5 ? ". <b>5.5 è sul confine:</b> lo schema dello scompenso farebbe già scendere. Si ripete subito il potassio" : "") });
+    } else if (k !== null) {
+      if (k >= 6.0) a.push({ g:"stop", b:"stop", w:3, t:"K⁺ da 6.0 mmol/L in su: <b>sospendere</b>. Si ricomincia con 10 mg quando è sotto 5.5, o sotto 5.0 se più misure erano da 5.5 in su" + rcp("4.2, Tab. 4") + "; sopra 6.0 la ESC chiede anche lo specialista" + sup("S18") });
+      else if (k >= 5.5 && dose <= 10) a.push({ g:"stop", b:"stop", w:3, t:"K⁺ da 5.5 a meno di 6.0 mmol/L: chi prende 10 mg deve <b>sospendere</b>, e ricomincia con 10 mg quando è sotto 5.5" + rcp("4.2, Tab. 4") + ". La ESC sopra 5.5 dice di dimezzare, ma sotto 10 mg non c'è una dose" + sup("S18") });
+      else if (k >= 5.5) a.push({ g:"avviso", b:"stop", w:2, tit:"<b>Scendi a " + (dose > 20 ? "20" : "10") + " mg/die.</b> " + (e !== null && e < 20 && e >= 15 ? "E chiedi allo specialista se sospenderlo: potassio alto ed eGFR sotto 20." : "Il motivo è il potassio, qui sotto."), t:"K⁺ da 5.5 a meno di 6.0 mmol/L: si scende di un gradino, da 40 a 20 mg o da 20 a 10" + rcp("4.2, Tab. 4") + "; anche la ESC sopra 5.5 dice di dimezzare" + sup("S18") });
+      else if (k >= 5.0) a.push({ g:"avviso", b:"resta", t:"K⁺ da 5.0 a meno di 5.5 mmol/L: la dose resta quella, si sale solo sotto 5.0" + rcp("4.2, Tab. 4") });
+    }
+    if (!avvio && r && dose > 20) a.push({ g:"stop", b:"stop", w:2.5, tit:"<b>Scendi a 20 mg/die.</b> Con la malattia renale da diabete è la dose massima.", t:"Nello schema del rene il massimo è 20 mg; quello dello scompenso arriva a 40" + rcp("4.2") + ". Quando ci sono tutti e due vale quello del rene: è una scelta nostra" });
+
+    else if (!avvio && dose > 40) a.push({ g:"stop", b:"stop", w:1.9, tit:"<b>Controlla la dose scritta.</b> È sopra il massimo del finerenone.", t:"Nello scompenso la dose massima è 40 mg una volta al giorno" + rcp("4.2") });
+    else if (!avvio && dose > 20 && e !== null && e <= 60) a.push({ g:"avviso", b:"stop", w:1.05, tit:"<b>Controlla se la dose è giusta.</b> Sopra 20 mg/die si sta solo se l'eGFR, all'inizio della terapia, era da 60 in su.", t:"L'arrivo dipende dall'eGFR di quando è stato iniziato: se era sotto 60 è 20 mg, se era da 60 in su è 40 mg. A 40 mg si resta, ma si scende a 20 se l'eGFR è calato di più del 30% dalla misura precedente" + rcp("4.2, Tab. 4") });
+
+    if (e !== null && avvio && e < 25) a.push({ g:"stop", b:"stop", w:1, t:"eGFR sotto 25: il finerenone <b>non si inizia</b>" + rcp("4.2") + "; la ESC chiede cautela e il parere dello specialista" + sup("S18") });
+    else if (e !== null && !avvio && e < 15) a.push({ g:"stop", b:"stop", w:3, t:"eGFR sotto 15: il finerenone si <b>sospende</b>" + rcp("4.2") });
+    else if (e !== null && !avvio && e < 20) a.push({ g:"stop", b:"stop", w:1.6, tit:"<b>Non aumentare.</b> Se sospenderlo lo decide lo specialista.", t:"eGFR fra 15 e 20: la ESC dice di sospendere l'MRA sotto 20" + sup("S17") + "; la scheda tecnica lascia continuare il finerenone fino a 15, con la dose guidata dal potassio" + rcp("4.2") });
+    else if (e !== null && !avvio && e < 25) a.push({ g:"avviso", b:"spec", t:"eGFR sotto 25 (MRA non steroideo): cautela e parere specialistico" + sup("S18") + "; la scheda tecnica lascia continuare fino a 15, con la dose guidata dal potassio" + rcp("4.2") });
+    if (e === 60 && avvio) a.push({ g:"info", t:"eGFR 60, sul confine: la ESC parte da 10 mg" + sup("S18") + ", la scheda tecnica da 20" + rcp("4.2") + ". Qui vale la dose bassa" });
+    if (s.aki) a.push(danno(s, avvio));
+    if (s.nyha === 4) a.push({ g:"avviso", b:"spec", t:"NYHA IV: con il finerenone l'esperienza è limitata" + rcp("4.4") + ". Decide chi segue lo scompenso" });
+
+    a.push({ g:"info", t:"Potassio ed eGFR si ricontrollano <b>4 settimane</b> dopo l'inizio e dopo ogni cambio di dose; si sale solo se l'eGFR non è calato di più del 30%" + rcp("4.2") + (avvio || r || (dose > 20 && e !== null && e <= 60) ? "" : ". L'arrivo dipende dall'eGFR di quando è stato iniziato: se era sotto 60 ci si ferma a 20 mg" + rcp("4.2, Tab. 4")) });
+    a.push({ g:"info", t:"Vietato con gli inibitori potenti del CYP3A4 (claritromicina, itraconazolo, ritonavir e simili) e nella malattia di Addison" + rcp("4.3") + "; da non usare con gli induttori potenti o moderati del CYP3A4, e niente pompelmo" + rcp("4.4") + "; non si inizia con un'insufficienza epatica grave" + rcp("4.2") + "; mai insieme a spironolattone, eplerenone, amiloride o triamterene" + rcp("4.4") });
+    return a;
+  }
+
+  function reneSglt(s, mol, avvio) {
+    var a = [], e = s.egfr;
+    if (e !== null && e < 20) a.push(avvio
+      ? { g:"avviso", b:"stop", w:1, t:"eGFR sotto 20: <b>non si avvia</b>" + sup("S19") + ". Se scende sotto 20 in chi lo prende già, si continua" + sup("S20") }
+      : { g:"avviso", b:"stop", w:1, tit:"<b>Continua con la stessa dose.</b> Per il solo eGFR non si sospende.", t:"eGFR sotto 20 con la terapia in corso: si cercano altre cause e la prosecuzione è consigliata, con stretto monitoraggio" + sup("S20") + "; anche per la ESC su cuore e rene continuarlo è da considerare " + corPill("IIa", "C") + ", se l'eGFR in tutto non è calato di più del 50%" + pag(CKD44) });
+    else if (e !== null && e < 25 && avvio && mol === "dapagliflozin") a.push({ g:"avviso", b:"stop", w:1, tit:"<b>Non avviare dapagliflozin.</b> " + (s.pas !== null && s.pas < 95 ? "Con questo eGFR la scelta è empagliflozin, ma la pressione è bassa: prima il parere dello specialista." : "Con questo eGFR si può iniziare empagliflozin."), t:"Sotto 25 mL/min la scheda tecnica non raccomanda di iniziare dapagliflozin" + rcp("4.2") + "; empagliflozin si inizia da 20 in su" + rcp("4.2") + ". La ESC mette la soglia a 20 per tutti e due" + sup("S19") + ". Chi prende già dapagliflozin continua" });
+    else if (e !== null && e < 25 && avvio && !mol) a.push({ g:"avviso", t:"eGFR fra 20 e 25: si inizia con <b>empagliflozin</b>. Sotto 25 mL/min la scheda tecnica non raccomanda di iniziare dapagliflozin" + rcp("4.2") + "; la ESC mette la soglia a 20 per tutti e due" + sup("S19") });
+    if (s.pas !== null && s.pas < 95) a.push({ g:"avviso", b:avvio ? "spec" : null, t:"PAS sotto 95 mmHg con sintomi di ipotensione: cautela e parere specialistico" + sup("S19") });
+    if (s.dm1) a.push({ g:"stop", b:"stop", w:2, tit:avvio ? null : "<b>Da rivedere.</b> Nel diabete di tipo 1 non è indicato.", t:"Diabete di tipo 1: non indicati, per il rischio di chetoacidosi" + pag("p. 66") });
+    if (s.aki) a.push(danno(s, avvio, "<b>Da rivedere.</b> Con un danno renale acuto può servire sospenderlo per un periodo."));
+    return a;
+  }
+
   function reneBb(s) {
     var a = [];
-    if (s.bav) a.push({ g:"stop", frena:true, t:"BAV di 2° o 3° grado senza pacemaker: controindicazione <span class='pg'>Suppl. p. S14</span>" });
-    if (s.arto) a.push({ g:"stop", frena:true, t:"Ischemia critica dell'arto: controindicazione <span class='pg'>Suppl. p. S14</span>" });
-    if (s.asma) a.push({ g:"avviso", t:"Asma: controindicazione relativa — beta-bloccante cardioselettivo sotto stretta sorveglianza specialistica; la BPCO non è una controindicazione <span class='pg'>Suppl. p. S14</span>" });
-    if (s.congesto) a.push({ g:"avviso", frena:true, t:"Congestione persistente: decongestionare e raggiungere l'euvolemia <b>prima</b> di avviare <span class='pg'>Suppl. pp. S14–S15</span>" });
-    if (s.esac) a.push({ g:"avviso", t:"Esacerbazione in corso o nelle ultime 4 settimane: parere specialistico <span class='pg'>Suppl. p. S14</span>" });
-    if (s.nyha === 4) a.push({ g:"avviso", t:"NYHA IV: avvio sotto la cura di uno specialista <span class='pg'>Suppl. p. S14</span>" });
-    if (s.fc !== null && s.fc < 50) a.push({ g:"avviso", t:"FC sotto 50 bpm: ridurre la dose se i sintomi peggiorano, ECG per escludere un blocco, parere specialistico <span class='pg'>Suppl. p. S15</span>" });
-    if (s.pas !== null && s.pas < 90) a.push({ g:"avviso", t:"PAS sotto 90 mmHg: cautela <span class='pg'>Suppl. p. S14</span>" });
-    if (s.ipoperf) a.push({ g:"avviso", frena:true, t:"HF avanzato con ipoperfusione: ridurre o sospendere il beta-bloccante può essere il primo passo per mantenere la portata <span class='cor c2a'>IIa</span> <span class='pg'>p. 54</span>" });
+    if (s.bav) a.push({ g:"stop", b:"stop", w:1, t:"BAV di 2° o 3° grado senza pacemaker: controindicazione" + sup("S14") });
+    if (s.arto) a.push({ g:"stop", b:"stop", w:1, t:"Ischemia critica dell'arto: controindicazione" + sup("S14") });
+    if (s.asma) a.push({ g:"avviso", b:"spec", t:"Asma: controindicazione relativa — beta-bloccante cardioselettivo sotto stretta sorveglianza specialistica; la BPCO non è una controindicazione" + sup("S14") });
+    if (s.congesto) a.push({ g:"avviso", b:"stop", w:1, t:"Congestione persistente: decongestionare e raggiungere l'euvolemia <b>prima</b> di avviare <span class='pg'>Suppl. pp. S14–S15</span>" });
+    if (s.esac) a.push({ g:"avviso", b:"spec", t:"Esacerbazione in corso o nelle ultime 4 settimane: parere specialistico" + sup("S14") });
+    if (s.nyha === 4) a.push({ g:"avviso", b:"spec", t:"NYHA IV: avvio sotto la cura di uno specialista" + sup("S14") });
+    if (s.fc !== null && s.fc < 50) a.push({ g:"avviso", b:"spec", t:"FC sotto 50 bpm: ridurre la dose se i sintomi peggiorano, ECG per escludere un blocco, parere specialistico <span class='pg'>Suppl. pp. S14–S15</span>" });
+    if (s.pas !== null && s.pas < 90) a.push({ g:"avviso", b:"spec", t:"PAS sotto 90 mmHg: cautela e parere specialistico" + sup("S14") });
+    if (s.egfr !== null && s.egfr >= 15 && s.egfr < 30 && fenotipo(s.lvef) === "HFrEF") a.push({ g:"avviso", t:"eGFR fra 15 e 29: nell'HFrEF con malattia renale la ESC su cuore e rene raccomanda il beta-bloccante da 30 in su " + corPill("I", "A") + pag("ESC 2026 cuore e rene, Rec. Table 15, p. 39") + "; fra 15 e 29 si può considerare " + corPill("IIb", "C") + pag("p. 40") });
+    if (s.ipoperf) a.push({ g:"avviso", b:"stop", w:1, t:"HF avanzato con ipoperfusione: ridurre o sospendere il beta-bloccante può essere il primo passo per mantenere la portata <span class='cor c2a'>IIa</span>" + pag("p. 54") });
     return a;
   }
 
@@ -601,6 +719,10 @@ html.js.motore-ko #nomotore{display:block}
     var n = parseFloat(v);
     return isFinite(n) ? n : null;
   }
+  function impossibile(id, v) {
+    var e = el(id); if (!e || v === null) return false;
+    return v < parseFloat(e.getAttribute("min")) || v > parseFloat(e.getAttribute("max"));
+  }
   function radio(n) { var e = document.querySelector('input[name="' + n + '"]:checked'); return e ? e.value : ""; }
   function sel(id) { var e = el(id); return e ? e.value : ""; }
 
@@ -612,7 +734,7 @@ html.js.motore-ko #nomotore{display:block}
       congesto:ck("cCongesto"), esac:ck("cEsac"), ipoperf:ck("cIpoperf"), aki:ck("cAki"),
       sosp14:ck("cSosp14"), bav:ck("cBav"), arto:ck("cArto"), asma:ck("cAsma"),
       angio:ck("cAngio"), tosse:ck("cTosse"), noRaas:ck("cNoRaas"), noBb:ck("cNoBb"),
-      gravidanza:ck("cGravidanza"), dm1:ck("cDm1"), nero:ck("cNero"), stenosi:ck("cStenosi"),
+      gravidanza:ck("cGravidanza"), dm1:ck("cDm1"), renale:ck("cRene"), nero:ck("cNero"), stenosi:ck("cStenosi"),
       mRaas:sel("mRaas"), dRaas:num("dRaas"),
       mBb:sel("mBb"), dBb:num("dBb"),
       mMra:sel("mMra"), dMra:num("dMra"),
@@ -657,45 +779,131 @@ html.js.motore-ko #nomotore{display:block}
     /* rene, potassio, pressione: si calcolano PRIMA, perche' una soglia
        superata governa il passo successivo — non si raddoppia una dose che
        la fonte dice di dimezzare o sospendere */
-    var av = [];
-    if (classe === "raas") av = reneRaas(s, mol === "arni");
-    if (classe === "mra") av = reneMra(s, mol);
-    if (classe === "sglt") av = reneSglt(s);
+    var avvio = !mol || dos === null || dos <= 0, av = [];
+    if (classe === "raas") av = reneRaas(s, mol, avvio);
+    if (classe === "mra") av = reneMra(s, mol, avvio, dos);
+    if (classe === "sglt") av = reneSglt(s, mol, avvio);
     if (classe === "bb") av = reneBb(s);
-    var frena = [];
-    for (var f = 0; f < av.length; f++) if (av[f].frena) frena.push(av[f].t);
+
+    /* con LVEF da 50% in su il beta-bloccante non ha una raccomandazione per lo
+       scompenso, e ACE-inibitore, ARNI o sartano si possono solo considerare */
+    var pres = fenotipo(s.lvef) === "HFpEF", bbNo = classe === "bb" && pres, forse = classe === "raas" && pres;
+    if (mol && !avvio && (bbNo || forse)) {
+      var ferma = false;
+      for (var h = 0; h < av.length; h++) if (av[h].b === "stop") ferma = true;
+      av.unshift({ g:"info", t:"<b>Se la LVEF era sotto 50% ed è risalita, la terapia continua</b> alla massima dose tollerata " + corPill("I", "C") + pgs("Rec. Table 5, p. 37") + (ferma ? ", ma prima vale quello che è scritto qui sotto" : "") });
+    }
+
+    /* una dose fuori da quelle della fonte è quasi sempre una dose scritta male */
+    if (mol && !avvio && mol !== "finerenone" && !bbNo) {
+      var arr = target(mol, s), dd = FARMACI[mol], volta = dd.f > 1 ? " Va scritta la dose di ogni somministrazione, non quella di tutto il giorno." : "";
+      if (dd.fissa && dos !== arr[0]) av.push({ g:"avviso", b:"stop", w:1.05, tit:"<b>Controlla la dose scritta.</b> Nello scompenso è " + dose(mol, arr) + ".", t:"Per lo scompenso la fonte dà una dose sola, " + dose(mol, arr) + pgs(dd.pag) + (mol === "dapagliflozin" && dos === 5 ? ". Da 5 mg si parte solo con un'insufficienza epatica grave, e si passa a 10 se è tollerata" + pgs("scheda tecnica, 4.2") : "") });
+      else if (mol === "arni" && dos === 50) av.push({ g:"avviso", b:"stop", w:0.8, tit:"<b>Controlla la dose scritta.</b> 50 mg non è una dose della fonte.",
+        t:"Si scrivono i mg di sacubitril di ogni somministrazione: 24, 49 o 97. Sommando i due farmaci, 50 è la compressa più piccola, 24/26" + pgs(dd.pag) });
+      else if (dos > arr[1]) av.push({ g:"avviso", b:"stop", w:0.8, tit:"<b>Controlla la dose scritta.</b> È sopra l'arrivo della fonte, " + dose(mol, arr) + ".",
+        t:"La dose di arrivo è " + dose(mol, arr) + pgs(dd.pag) + "." + (mol === "arni" ? " Si scrivono i mg di sacubitril: 24, 49 o 97." : "") + volta + (dd.tPeso && (s.peso === null || impossibile("peso", s.peso)) && dos <= dd.tPeso[1] ? " Sopra 85 kg si arriva a " + dose(mol, dd.tPeso) + pgs("nota d, p. 37") + ": scrivi il peso." : "") });
+    }
+    var stop = null, spec = null, resta = false;
+    for (var f = 0; f < av.length; f++) {
+      if (av[f].b === "stop" && (!stop || av[f].w > stop.w)) stop = av[f];
+      if (av[f].b === "spec" && (!spec || (spec.lieve && !av[f].lieve) || (av[f].tit && !av[f].lieve && !spec.tit))) spec = av[f];
+      if (av[f].b === "resta") resta = true;
+    }
+
+    /* che cosa manca: una casella vuota non vale «a posto» */
+    var manca = [];
+    if ((classe === "raas" || classe === "mra") && s.k === null) manca.push("il potassio");
+    if ((classe === "raas" || classe === "mra" || (classe === "sglt" && avvio)) && s.egfr === null) manca.push("l'eGFR");
+    if (classe === "bb" && s.fc === null) manca.push("la frequenza");
+    if ((classe === "raas" || classe === "bb") && s.pas === null) manca.push("la pressione");
+    if ((classe === "raas" || classe === "bb" || mol === "finerenone") && s.lvef === null) manca.push("la LVEF");
+    /* un numero impossibile non è un potassio né un eGFR: non fa salire (i limiti
+       sono quelli dichiarati nelle caselle), ma uno stop resta uno stop */
+    var strani = [];
+    if (impossibile("lvef", s.lvef)) strani.push("LVEF " + nf(s.lvef));
+    if (classe === "bb" && impossibile("fc", s.fc)) strani.push("frequenza " + nf(s.fc));
+    if (classe !== "mra" && impossibile("pas", s.pas)) strani.push("pressione " + nf(s.pas));
+    if (mol === "carvedilolo" && impossibile("peso", s.peso)) strani.push("peso " + nf(s.peso));
+    if ((classe === "raas" || classe === "mra") && impossibile("k", s.k)) strani.push("potassio " + nf(s.k));
+    if ((classe === "raas" || classe === "mra" || (classe === "sglt" && avvio)) && impossibile("egfr", s.egfr)) strani.push("eGFR " + nf(s.egfr));
+    var stranoT = strani.length ? "<b>Controlla il numero scritto:</b> " + strani.join(", ") + (strani.length > 1 ? " non sono possibili." : " non è possibile.") : "", stranoDetto = false;
+    var mancaT = manca.length > 1 ? manca.slice(0, -1).join(", ") + " e " + manca[manca.length - 1] : (manca[0] || "");
+    var mancaV = manca.length > 1 ? "Servono " : "Serve ";
 
     /* dove sei */
     var p = mol ? passoDose(mol, dos, s) : null;
     if (!mol) {
       html += '<div class="rx-passo">Nessuna molecola scelta nel passo 2.</div>';
       if (ind !== null && ind.ok) {
-        if (!frena.length) conta.avviare = 1;
-        html += nota(frena.length ? "" : "info", frena.length
+        if (!stop && !spec && !strani.length && !forse) conta.avviare = 1;
+        if (!stop && !spec && strani.length) stranoDetto = true;
+        html += nota(stop || spec || strani.length ? "" : "info", stop
           ? "<b>Non avviare ora.</b> Prima va risolto quello che la fonte segnala qui sotto."
-          : "<b>Da avviare.</b> Scegli la molecola qui sopra e lo strumento dice da quale dose si parte e dove si arriva.");
+          : spec ? "<b>Prima di avviare, il parere dello specialista.</b> Il motivo è qui sotto."
+          : strani.length ? stranoT + " Prima di avviare serve quello giusto."
+          : (forse ? "<b>Si può considerare.</b> Con LVEF da 50% in su la raccomandazione è debole. " : "<b>Da avviare.</b> ") + "Scegli la molecola qui sopra e lo strumento dice da quale dose si parte e dove si arriva." + (manca.length ? " Prima dell'avvio " + mancaV.toLowerCase() + mancaT + "." : ""));
       }
     } else {
-      var d = FARMACI[mol], t = target(mol, s), pa = partenza(mol, s);
-      html += '<div class="rx-stato">' + d.nome + " — dose iniziale " + (pa ? dose(mol, pa) : "—") + ", target " + (t ? dose(mol, t) : "—") + pgs(d.pag) + "</div>";
-      if (frena.length) {
-        html += '<div class="rx-passo">→ <b>Non aumentare ora.</b> La regola della fonte qui sotto viene prima del passo di titolazione.</div>';
-      } else if (p.stato === "incalcolabile") html += nota("", "Dose non calcolabile: " + p.motivo + ".");
-      else if (p.stato === "da avviare") {
+      var d = FARMACI[mol], t = target(mol, s), pa = partenza(mol, s), fine = mol === "finerenone";
+      var uno = d.u.split(" ")[0], volte = d.f > 1 ? " ×" + d.f + "/die" : "/die";
+      var no40 = fine && t && t[0] === 40;
+      if (bbNo) html += '<div class="rx-stato">' + d.nome + " — le dosi di arrivo della Tab. 11 sono quelle dell'HFrEF.</div>";
+      else html += '<div class="rx-stato">' + d.nome + " — dose iniziale " + (pa ? dose(mol, pa) : "—") + ", target " + (t ? dose(mol, t) : "—") + pgs(fine && s.renale ? "scheda tecnica 4.2, schema del rene" : d.pag) + "</div>";
+      var passo = "", mancaDetto = false, sint = ind && !ind.ok ? " e vale per chi ha sintomi" : "";
+      if (stop) {
+        if (stop.tit) passo = stop.tit;
+        else if (avvio && bbNo) passo = "<b>Non avviare.</b> Per lo scompenso non è indicato, e la fonte segnala anche quello che è scritto qui sotto.";
+        else if (avvio) passo = "<b>Non avviare ora.</b> Prima va risolto quello che la fonte segnala qui sotto.";
+        else passo = "<b>Non aumentare ora.</b> " + (stop.w >= 3 ? "La fonte dice di <b>" + (stop.azione || "sospendere") + "</b>: la regola è qui sotto." : stop.w === 2 ? "La fonte dice di <b>dimezzare</b>: la regola è qui sotto." : "La regola della fonte qui sotto viene prima del passo di titolazione.");
+      } else if (bbNo) {
+        passo = avvio ? "<b>Per lo scompenso non è indicato.</b> Se serve per un altro motivo, la dose la decide quello."
+          : "<b>Per lo scompenso non è indicato: non c'è una dose da raggiungere.</b> La dose dipende dal motivo per cui lo prende.";
+      } else if (avvio && spec && !(spec.lieve && (manca.length || strani.length))) {
+        passo = spec.tit || "<b>Prima di avviare, il parere dello specialista.</b> Il motivo è qui sotto. " + (mol === "arni" && s.egfr !== null && s.egfr < 30 ? "Se la decisione è sì, si valuta la partenza ridotta scritta qui sotto." : mol === "arni" ? "Se la decisione è sì, da quale dose si parte è scritto qui sotto." : "Se la decisione è sì, dose iniziale e target sono quelli scritti sopra.");
+      } else if (avvio && strani.length) {
+        stranoDetto = true;
+        passo = stranoT + " Prima di avviare serve quello giusto.";
+      } else if (avvio && manca.length) {
+        conta.avviare = forse ? 0 : 1; mancaDetto = true;
+        passo = "<b>Prima di avviare " + mancaV.toLowerCase() + mancaT + ".</b>" + (pa ? " Se i valori sono a posto " + (forse ? "si può considerare, partendo" : "si parte") + " da " + dose(mol, pa) + (mol === "arni" ? " o da 24 mg, come è scritto qui sotto" : "") + "." : "");
+      } else if (avvio && forse) {
+        passo = "<b>Si può considerare.</b> Con LVEF da 50% in su la raccomandazione è debole" + sint + ". Si parte da " + dose(mol, pa) + (mol === "arni" ? " o da 24 mg, come è scritto qui sotto" : "") + ", e si sale verso " + dose(mol, t) + ".";
+      } else if (avvio) {
         conta.avviare = 1;
-        html += '<div class="rx-passo">→ <b>Avvia</b> da ' + dose(mol, pa) + ", poi raddoppia verso " + dose(mol, t) + ".</div>";
+        passo = d.fissa ? "<b>Avvia</b> " + dose(mol, pa) + ": è già la dose piena, non si titola."
+          : fine && pa[0] === t[0] ? "<b>Avvia</b> " + dose(mol, pa) + ": è già la dose massima, non si sale."
+          : no40 ? "<b>Avvia</b> da " + dose(mol, pa) + ". La fonte poi salirebbe a 40, ma in Italia la compressa da 40 non c'è."
+          : mol === "arni" ? "<b>Avvia</b> da " + dose(mol, pa) + ", o da 24 mg: quale delle due è scritto qui sotto. Poi si sale verso " + dose(mol, t) + "."
+          : "<b>Avvia</b> da " + dose(mol, pa) + ", poi raddoppia verso " + dose(mol, t) + ".";
       } else if (p.stato === "a target") {
-        html += '<div class="rx-passo">→ <b>Sei al target</b> (' + dose(mol, t) + "). Si prosegue alla massima dose tollerata, anche se il paziente diventa asintomatico o la LVEF migliora " + corPill("I", "C") + pgs("Rec. Table 5, p. 37") + (p.nota ? " — " + p.nota : "") + ".</div>";
+        passo = "<b>Sei al target</b> (" + dose(mol, t) + "). Si prosegue alla massima dose tollerata, anche se il paziente diventa asintomatico o la LVEF migliora " + corPill("I", "C") + pgs("Rec. Table 5, p. 37") + (p.nota ? " — " + p.nota : "") + ".";
+      } else if (spec) {
+        passo = "<b>Resta alla dose di ora.</b> Per salire serve il parere dello specialista: il motivo è qui sotto.";
+      } else if (resta) {
+        passo = "<b>Resta alla dose di ora.</b> Non si sale: il motivo è qui sotto.";
+      } else if (strani.length) {
+        stranoDetto = true;
+        passo = "<b>Resta alla dose di ora.</b> " + stranoT + " Per salire serve quello giusto.";
+      } else if (manca.length) {
+        mancaDetto = true;
+        passo = "<b>Resta alla dose di ora.</b> Per salire " + mancaV.toLowerCase() + mancaT + ": una casella vuota non vuol dire che il valore è a posto.";
+      } else if (no40 && p.prossima > 20) {
+        passo = "<b>Resta " + (dos === 20 ? "a 20 mg/die" : "alla dose di ora") + ".</b> La fonte salirebbe a 40, ma in Italia la compressa da 40 non c'è.";
+      } else if (forse) {
+        passo = "<b>Si può considerare di salire</b> a " + nf(p.prossima) + " " + uno + volte + ", verso il target di " + dose(mol, t) + ". Con LVEF da 50% in su la raccomandazione è debole" + sint + " " + corPill("IIb", "C") + pgs("Rec. Table 5, p. 38") + ". Il controllo di potassio ed eGFR va fatto a 1–2 settimane" + pgs(mol === "arni" ? "Suppl. p. S13" : "Suppl. p. S11") + ".";
       } else {
         conta.titolare = 1;
-        html += '<div class="rx-passo">→ <b>' + (d.scala ? "Sali a " : "Raddoppia a ") + nf(p.prossima) + " " + d.u.split(" ")[0] + (d.f > 1 ? " ×" + d.f + "/die" : "/die") + "</b>, verso il target di " + dose(mol, t) + ". La fonte chiede di titolare almeno ogni 1–2 settimane " + corPill("I", "C") + pgs("Rec. Table 5, p. 37") + "; le tabelle pratiche dicono di raddoppiare a intervalli <b>non inferiori</b> a 2 settimane quando non si può monitorare da vicino" + pgs("Suppl. pp. S11, S13, S15, S18") + ".</div>";
+        passo = "<b>" + (d.scala || (fine && p.prossima !== dos * 2) ? "Sali a " : "Raddoppia a ") + nf(p.prossima) + " " + uno + volte + "</b>, verso il target di " + dose(mol, t) + ". La fonte chiede di titolare almeno ogni 1–2 settimane " + corPill("I", "C") + pgs("Rec. Table 5, p. 37") + "; le tabelle pratiche dicono di raddoppiare a intervalli <b>non inferiori</b> a 2 settimane quando non si può monitorare da vicino" + pgs("Suppl. pp. S11, S13, S15, S18") + "." + (fine ? " Per il finerenone la scheda tecnica aspetta il controllo a 4 settimane." : "");
       }
-      if (d.nota) html += '<div class="rx-stato">' + d.nota + "</div>";
+      html += '<div class="rx-passo">→ ' + passo + "</div>";
+      if (avvio) html += '<div class="rx-stato">Se lo prende già, scrivi la dose nel passo 2: il consiglio cambia.</div>';
+      if (manca.length && !mancaDetto && !bbNo) html += nota("", "<b>Mancano dei dati:</b> " + mancaV.toLowerCase() + "anche " + mancaT + ".");
+      if (no40 && !stop) html += nota("", "La compressa da 40 mg di finerenone è autorizzata ma <b>non in commercio in Italia</b>" + pgs("AIFA, 24/12/2026") + ". La scheda tecnica non dice se due compresse da 20 la sostituiscono: decide il centro.");
+      if (d.nota && !bbNo) html += '<div class="rx-stato">' + d.nota + "</div>";
     }
 
+    if (strani.length && !stranoDetto) html += nota("", stranoT);
     for (var i = 0; i < av.length; i++) html += nota(av[i].g, av[i].t);
-    if (classe === "raas" && s.tosse && mol && FARMACI[mol].cl === "acei")
-      html += nota("", "Tosse da ACE-I: quando è davvero dovuta all'ACE-I, la sostituzione con un ARB è raccomandata" + pgs("Suppl. p. S11"));
     if (s.sosp14)
       html += nota("info", "Sospesa da meno di 14 giorni: nella maggior parte dei casi si riparte direttamente dalla dose prima tollerata, nel paziente stabile" + pgs("p. 35") + (classe === "bb" ? " — per il beta-bloccante l'euvolemia è essenziale prima di riprendere" + pgs("Suppl. p. S15") : ""));
     html += "</div>";
@@ -764,6 +972,10 @@ html.js.motore-ko #nomotore{display:block}
     var lim = [];
     lim.push("Le dosi sono quelle della <b>Tab. 11</b> (pp. 36–37): dose iniziale e dose target. La fonte <b>non pubblica le dosi intermedie</b>; il raddoppio è la regola di titolazione delle tabelle pratiche" + pgs("Suppl. pp. S11, S13, S15, S18") + ".");
     lim.push("<b>Non esiste una dose per fascia di eGFR</b> delle singole molecole, tranne il finerenone: le soglie renali della fonte sono regole di classe (cautela, dimezzare, sospendere).");
+    lim.push("<b>MRA e potassio:</b> sopra 5.0 mmol/L lo strumento non fa salire la dose di chi lo prende già. È una scelta prudente nostra: su questo punto la linea guida tace.");
+    lim.push("<b>Caselle vuote:</b> senza LVEF, potassio, eGFR e pressione non fa avviare né salire ACE-inibitore, ARNI o sartano; senza potassio ed eGFR gli MRA (per il finerenone serve anche la LVEF); senza LVEF, frequenza e pressione il beta-bloccante.");
+    lim.push("<b>Finerenone:</b> accanto alla ESC 2026 valgono i limiti della scheda tecnica, e governa il più prudente; con eGFR fra 15 e 20, dove la ESC ferma l'MRA e la scheda lascia continuare, decide lo specialista. Con malattia renale, albuminuria e diabete di tipo 2 vale lo schema del rene, massimo 20 mg: anche questa è una scelta nostra.");
+    lim.push("Lo strumento non chiede l'eGFR di prima: il calo, che per alcune regole decide, lo guardi tu.");
     lim.push("Lo strumento non conosce le interazioni, le allergie né le comorbidità che non gli hai scritto, e non sostituisce la scheda tecnica.");
     lim.push("Le incoerenze della fonte sono mostrate dove compaiono, non risolte: titolazione ogni 1–2 settimane contro «non meno di 2 settimane»; PAS di cautela 100 contro 90 mmHg; carvedilolo oltre 85 kg, dose massima o dose target; soglie renali degli MRA fra testo, Tab. S3 e Tab. S8.");
     lim.push("Nell'HFpEF la fonte raccomanda MRA e SGLT2-i; il beta-bloccante non ha una raccomandazione per lo scompenso, e ACE-I, ARB o ARNI sono " + corPill("IIb", "C") + ".");
@@ -772,8 +984,8 @@ html.js.motore-ko #nomotore{display:block}
     /* barra */
     function chip(id, k, t) { var e = el(id); e.className = "cat " + k; e.innerHTML = t; }
     chip("barFen", fen === null ? "kx" : "k1", fen === null ? "—" : fen + (s.lvef !== null ? " · LVEF " + nf(s.lvef) + "%" : ""));
-    chip("barAvv", tot.avviare ? "k3" : "kx", tot.avviare ? String(tot.avviare) + " classi" : "—");
-    chip("barTit", tot.titolare ? "k2" : "kx", tot.titolare ? String(tot.titolare) + " classi" : "—");
+    chip("barAvv", tot.avviare ? "k3" : "kx", tot.avviare ? tot.avviare + (tot.avviare === 1 ? " classe" : " classi") : "—");
+    chip("barTit", tot.titolare ? "k2" : "kx", tot.titolare ? tot.titolare + (tot.titolare === 1 ? " classe" : " classi") : "—");
   }
 
   /* riempie i menu delle molecole */
