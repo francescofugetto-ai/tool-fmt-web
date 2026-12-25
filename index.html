@@ -977,7 +977,7 @@ html.js.motore-ko #nomotore{display:block}
           : s.egfr === null ? "dose iniziale <b>25 mg/die</b>, target <b>50 mg/die</b>; con eGFR fra 30 e 60 si parte da 25 mg a giorni alterni, e sotto 50 non si va oltre 25 mg/die" + pgs("scheda tecnica 4.2") + ". La ESC 2026 scrive 25 mg/die, poi 50 mg/die, senza guardare l'eGFR" + pgs(d.pag)
           : "dose iniziale " + dose(mol, pa) + ", target " + dose(mol, t) + pgs("scheda tecnica 4.2") + (s.egfr <= 60 ? ". La ESC 2026 scrive 25 mg/die, poi 50 mg/die, senza guardare l'eGFR" + pgs(d.pag) : pgs(d.pag))) + "</div>";
       else if (!noInd) html += '<div class="rx-stato">' + d.nome + " — dose iniziale " + (pa ? dose(mol, pa) : "—") + ", target " + (t ? dose(mol, t) : "—") + pgs(fine && s.renale ? "scheda tecnica 4.2, schema del rene" : d.pag) + "</div>";
-      var passo = "", mancaDetto = false, sint = ind && !ind.ok ? " e vale per chi ha sintomi" : "";
+      var passo = "", mancaDetto = false, fermo = false, fSpec = false, sint = ind && !ind.ok ? " e vale per chi ha sintomi" : "";
       var seSint = asint && !avvio ? "<b>Se i sintomi sono passati con la cura:</b> " : "";
       if (noInd) {
         passo = noInd;
@@ -1049,6 +1049,17 @@ html.js.motore-ko #nomotore{display:block}
       if (avvio && s.sosp14 && !noInd && !stop && !bbNo && !strani.length && !d.fissa)
         passo = manca.length || spec ? passo + " Se è il farmaco sospeso, la dose per riprenderlo è nell'ultima riga."
           : "<b>Se è il farmaco sospeso, la dose per riprenderlo è nell'ultima riga.</b> Se non l'ha mai preso: " + passo;
+      /* la stessa casella con una dose scritta: può essere quella di prima, di un farmaco ancora fermo, e il titolo parlava solo a chi lo prende.
+         Per chi riparte valgono i divieti e le cautele dell'avvio: se c'è un divieto si manda alla scheda a dose vuota, che lo mostra */
+      fermo = !avvio && s.sosp14 && !stop && !bbNo && !strani.length && !d.fissa;
+      if (fermo) {
+        var af = classe === "bb" ? reneBb(s, true) : classe === "raas" ? reneRaas(s, mol, true) : reneMra(s, mol, true, null), fStop = false;
+        for (var y = 0; y < af.length; y++) { if (af[y].b === "stop") fStop = true; if (af[y].b === "spec" && !af[y].lieve) fSpec = true; }
+        if (fStop) fSpec = true;
+        passo = (fStop ? "<b>Se questa è la dose di prima e il farmaco è ancora fermo, cancellala dal passo 2:</b> per chi riparte, con questi valori, c'è un divieto o un limite, e compare solo a dose vuota."
+            : "<b>Se questa è la dose di prima e il farmaco è ancora fermo, la dose per riprenderlo è nell'ultima riga.</b>")
+          + (seSint && passo.indexOf(seSint) === 0 ? " Se lo sta già prendendo e i sintomi sono passati con la cura: " + passo.slice(seSint.length) : " Se lo sta già prendendo: " + passo);
+      }
       html += '<div class="rx-passo">→ ' + passo + "</div>";
       if (avvio) html += '<div class="rx-stato">Se lo prende già, scrivi la dose nel passo 2: il consiglio cambia.</div>';
       if (manca.length && !mancaDetto && !bbNo && !noInd) html += nota("", "<b>Mancano dei dati:</b> " + mancaV.toLowerCase() + "anche " + mancaT + ".");
@@ -1070,7 +1081,8 @@ html.js.motore-ko #nomotore{display:block}
     var kSolo = !!(s.sosp14 && stop && stop.kIni);
     for (var z = 0; z < av.length; z++) if (kSolo && (av[z].b === "stop" || av[z].b === "spec") && !av[z].kIni) kSolo = false;
     for (var i = 0; i < av.length; i++) if (!noInd || (av[i].b && (!av[i].lv || s.sosp14))) html += nota(av[i].g, av[i].t + (kSolo && av[i].kIni ? ". Se era sospeso per il potassio, la soglia per riprenderlo è nell'ultima riga" : ""));
-    var riserva = !kSolo && (stop || (avvio && spec));      /* «si riparte dalla dose di prima» non sta da sola accanto a un divieto */
+    /* «si riparte dalla dose di prima» non sta da sola accanto a un divieto, a una cautela o a un valore che manca */
+    var riserva = !kSolo && (stop || (avvio && spec) || fSpec || (manca.length && !noInd && !bbNo && (mol || (ind !== null && ind.ok))));
     if (s.sosp14)
       html += nota("info", (noInd ? (forse ? "<b>Se la LVEF era sotto 50% ed è risalita, la terapia continua</b> anche in chi non ha più sintomi " : "<b>Se i sintomi erano passati con la cura, la terapia continua</b> anche in chi non ne ha più ") + corPill("I", "C") + pgs("Rec. Table 5, p. 37") + (riserva ? ", ma prima vale quello che è scritto qui sopra" : "") + ". " : "") + (mol === "eplerenone" ? "<b>Se era sospeso per un potassio da 6.0 in su</b>, si riprende da 25 mg a giorni alterni, quando scende sotto 5.0" + pgs("scheda tecnica 4.2") + (s.egfr !== null && s.egfr >= 30 && s.egfr < 50 ? ". Con questo eGFR non si riparte da più di 25 mg/die" + pgs("scheda tecnica 4.2") : "") + ". Se era sospeso per un altro motivo, da meno di 14 giorni"
         : mol === "finerenone" ? "<b>Se era sospeso per il potassio</b>, si riprende da 10 mg/die, " + (s.renale ? "quando torna a 5.0 o meno" + pgs("scheda tecnica 4.2, Tab. 2, e 4.4") : "quando scende sotto 5.5, o sotto 5.0 se più misure erano da 5.5 in su" + pgs("scheda tecnica 4.2, Tab. 4, e 4.4")) + ". Se era sospeso per un altro motivo, da meno di 14 giorni"
