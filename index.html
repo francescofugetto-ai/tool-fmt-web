@@ -380,7 +380,7 @@ html.js.motore-ko #nomotore{display:block}
 </div>
 
 <div class="foot">
-  <strong>Fonte:</strong> 2026 ESC Guidelines for the management of heart failure — Tab. 11 (dosi iniziali e target, pp. 36–37), Recommendation Table 5 (pp. 37–38), Recommendation Table 18 (p. 65), §6.1 (pp. 32–35), §10.3 (p. 66), §8.2.1 (p. 54) e Supplementary data, Tab. S4–S9 (pp. S10–S20). Accanto, dove è scritto: 2026 ESC Guidelines su malattia cardiovascolare e renale, Recommendation Table 15 (p. 39) e 18 (p. 44), e le schede tecniche di finerenone (4.1–4.4), dapagliflozin ed empagliflozin (4.2), lette il 24/12/2026, e quella dell'eplerenone (4.2, 4.3 e 4.5, documento AIFA del 13/07/2022), letta il 25/12/2026; quelle dello spironolattone (4.3) e di sacubitril/valsartan (4.2), lette il 26/12/2026.<br><br>
+  <strong>Fonte:</strong> 2026 ESC Guidelines for the management of heart failure — Tab. 11 (dosi iniziali e target, pp. 36–37), Recommendation Table 5 (pp. 37–38), Recommendation Table 18 (p. 65), §6.1 (pp. 32–35), §10.3 (p. 66), §8.2.1 (p. 54) e Supplementary data, Tab. S4–S9 (pp. S10–S20). Accanto, dove è scritto: 2026 ESC Guidelines su malattia cardiovascolare e renale, Recommendation Table 15 (p. 39) e 18 (p. 44), e le schede tecniche di finerenone (4.1–4.4), dapagliflozin ed empagliflozin (4.2), lette il 24/12/2026, e quella dell'eplerenone (4.2, 4.3 e 4.5, documento AIFA del 13/07/2022), letta il 25/12/2026; quelle dello spironolattone (4.3) e di sacubitril/valsartan (4.2 e 4.4), lette il 26/12/2026.<br><br>
   Strumento personale di studio e consultazione: <strong>non sostituisce il giudizio clinico né la scheda tecnica</strong>. Ogni numero mostrato viene dalla linea guida o dalla scheda tecnica, con la pagina o il paragrafo accanto; dove la fonte non dice, lo strumento lo dichiara e non inventa. Le dosi per fascia di eGFR delle singole molecole <strong>non sono pubblicate</strong> dalla linea guida, tranne quelle del finerenone; quelle dell'eplerenone vengono dalla scheda tecnica.
 </div>
 
@@ -445,6 +445,11 @@ html.js.motore-ko #nomotore{display:block}
     if (d.tPeso && s.peso !== null && s.peso > 85 && !impossibile("peso", s.peso)) return d.tPeso;
     return d.t;
   }
+  /* ARNI da iniziare: con questi valori la scheda non lo fa iniziare (PAS, potassio: 4.2) o non lo raccomanda (malattia renale terminale: 4.2, 4.4) */
+  function arniFermo(s) {
+    return (s.pas !== null && s.pas < 100) || (s.k !== null && s.k > 5.4) || (s.egfr !== null && s.egfr < 15);
+  }
+
   function partenza(chiave, s) {
     var d = FARMACI[chiave];
     if (!d) return null;
@@ -534,7 +539,7 @@ html.js.motore-ko #nomotore{display:block}
     else if (s.egfr !== null && s.egfr < 20) a.push(avvio && basso
       ? { g:"avviso", b:"spec", t:"eGFR fra 15 e 20, e le due linee guida ESC non dicono la stessa cosa. Sullo scompenso: sotto 20 ACE-inibitori e sartani si sospendono" + sup("S12") + ". " + basso }
       : avvio
-      ? { g:"stop", b:"stop", w:1.15, t:"eGFR sotto 20: non si avvia senza lo specialista. " + (arni ? "La cautela comincia sotto 30" + sup("S12") : "Sotto questa soglia ACE-inibitori e sartani si sospendono" + sup("S12")) }
+      ? { g:"stop", b:"stop", w:1.15, conSpec:arni && s.egfr >= 15, t:"eGFR sotto 20: non si avvia senza lo specialista. " + (arni ? "La cautela comincia sotto 30" + sup("S12") : "Sotto questa soglia ACE-inibitori e sartani si sospendono" + sup("S12")) }
       : basso
       ? { g:"avviso", b:"stop", w:1.15, tit:"<b>Non aumentare.</b> Se continuare lo decide lo specialista.", t:"eGFR fra 15 e 20, e le due linee guida ESC non dicono la stessa cosa. Sullo scompenso: sotto 20 si sospende e si chiede il parere dello specialista" + sup("S12") + ". " + basso }
       : { g:"stop", b:"stop", w:3, t:"eGFR sotto 20: <b>sospendere</b> e chiedere il parere dello specialista" + sup("S12") + (!arni && s.egfr >= 15 && fenotipo(s.lvef) === null ? ". Con una LVEF sotto 50% il consiglio cambia: scrivila" : "") });
@@ -543,24 +548,24 @@ html.js.motore-ko #nomotore{display:block}
     if (s.aki) a.push(danno(s, avvio));
     if (s.ipoperf) a.push({ g:"stop", b:"stop", w:1.2, t:"Ipoperfusione d'organo: con una grave instabilità emodinamica la fonte consiglia di sospendere per un periodo ACE-inibitore, ARNI o sartano" + pag("p. 35") });
     if (s.nyha === 4 || s.esac) a.push({ g:"avviso", b:"spec", t:(s.nyha === 4 ? "NYHA IV" : "Esacerbazione in corso o recente") + ": fuori dall'ospedale la fonte chiede il parere dello specialista; in ospedale si avvia dopo la stabilizzazione, meglio se prima della dimissione" + sup(arni ? "S13" : "S11") });
-    if (s.tosse && mol && FARMACI[mol].cl === "acei") a.push({ g:"avviso", b:"stop", w:1.1, tit:(avvio ? "<b>Non avviare un ACE-inibitore.</b>" : "<b>Non aumentare.</b>") + " Se la tosse dà fastidio e viene davvero dall'ACE-inibitore, la fonte raccomanda di passare a un sartano." + (raasCauto(s) ? " Prima, però, il parere dello specialista: gli altri motivi sono qui sotto." : ""),
+    if (s.tosse && mol && FARMACI[mol].cl === "acei") a.push({ g:"avviso", b:"stop", w:1.1, tosse:true, tit:(avvio ? "<b>Non avviare un ACE-inibitore.</b>" : "<b>Non aumentare.</b>") + " Se la tosse dà fastidio e viene davvero dall'ACE-inibitore, la fonte raccomanda di passare a un sartano." + (raasCauto(s) ? " Prima, però, il parere dello specialista: gli altri motivi sono qui sotto." : ""),
       t:"Tosse da ACE-I: non sempre obbliga a smettere. Se dà fastidio ed è provato che viene da lì (passa quando si sospende e torna quando si riprende), la sostituzione con un ARB è raccomandata. Prima si esclude un edema polmonare" + sup("S11") });
 
     if (s.pas !== null && s.pas < 90) {
-      if (arni) a.push({ g:"stop", b:"stop", w:1.1, tit:avvio ? null : "<b>Non aumentare ora.</b> Con PAS sotto 90 mmHg la ESC lo controindica, e la scheda tecnica fa rivedere prima gli altri farmaci.", t:"PAS sotto 90 mmHg: controindicazione all'ARNI" + sup("S12") + (avvio ? "" : ". Già da 95 in giù la scheda tecnica raccomanda di aggiustare gli altri farmaci, ridurre la dose per un periodo o interromperlo" + rcpA("4.2") + ". Per la ESC, se non dà sintomi, di solito la terapia in corso non si cambia; se ne dà, si rivedono prima gli altri vasodilatatori e, se non c'è congestione, il diuretico, poi si chiede allo specialista" + sup("S13")) });
+      if (arni) a.push({ g:"stop", b:"stop", w:1.1, tit:avvio ? null : "<b>Non aumentare ora.</b> Con PAS sotto 90 mmHg la ESC lo controindica, e la scheda tecnica raccomanda di rivedere gli altri farmaci, ridurre la dose per un periodo o interromperlo.", t:"PAS sotto 90 mmHg: controindicazione all'ARNI" + sup("S12") + (avvio ? "" : ". Già da 95 in giù la scheda tecnica raccomanda di aggiustare gli altri farmaci, ridurre la dose per un periodo o interromperlo" + rcpA("4.2") + ". Per la ESC, se non dà sintomi, di solito la terapia in corso non si cambia; se ne dà, si rivedono prima gli altri vasodilatatori e, se non c'è congestione, il diuretico, poi si chiede allo specialista" + sup("S13")) });
       else a.push({ g:"avviso", b:"spec", t:"PAS sotto 90 mmHg: ipotensione severa, cautela e parere specialistico" + sup("S10") + (mol ? "" : "; per l'ARNI è una controindicazione" + sup("S12")) });
     } else if (s.pas !== null && s.pas < 100 && arni && avvio) a.push({ g:"stop", b:"stop", w:1.3, tit:"<b>Non avviare ora l'ARNI.</b> La scheda tecnica non lo fa iniziare con PAS sotto 100 mmHg.", t:"PAS sotto 100 mmHg: la scheda dell'ARNI non lo fa iniziare" + rcpA("4.2") + "; la ESC chiede cautela sotto 100" + pag("p. 33") + " e lo controindica sotto 90" + sup("S12") });
-    else if (s.pas !== null && s.pas <= 95 && arni) a.push({ g:"avviso", b:"stop", w:1.1, tit:"<b>Non aumentare.</b> Con PAS di 95 mmHg o meno la scheda tecnica fa rivedere prima gli altri farmaci.", t:"PAS di 95 mmHg o meno con l'ARNI in corso: la scheda tecnica raccomanda di aggiustare gli altri farmaci, ridurre la dose per un periodo o interromperlo" + rcpA("4.2") + "; la ESC chiede cautela sotto 100" + pag("p. 33") + " e lo controindica sotto 90" + sup("S12") });
+    else if (s.pas !== null && s.pas <= 95 && arni) a.push({ g:"avviso", b:"stop", w:1.1, tit:"<b>Non aumentare.</b> Con PAS di 95 mmHg o meno la scheda tecnica raccomanda di rivedere gli altri farmaci, ridurre la dose per un periodo o interromperlo.", t:"PAS di 95 mmHg o meno con l'ARNI in corso: la scheda tecnica raccomanda di aggiustare gli altri farmaci, ridurre la dose per un periodo o interromperlo" + rcpA("4.2") + "; la ESC chiede cautela sotto 100" + pag("p. 33") + " e lo controindica sotto 90" + sup("S12") });
     else if (s.pas !== null && s.pas < 100 && !arb) a.push({ g:"avviso", t:"PAS sotto 100 mmHg: il testo chiede cautela con ACE-inibitori e ARNI" + pag("p. 33") + "; le Tab. S4 e S5 mettono la soglia a 90 mmHg" + (avvio && !mol ? "; la scheda dell'ARNI non lo fa iniziare sotto 100" + rcpA("4.2") : "") });
 
     if (arni && avvio) {
       a.push({ g:"stop", t:"<b>Se prende un ACE-inibitore, prima si sospende e si aspettano almeno 36 ore</b>, per il rischio di angioedema" + pag("p. 33") + sup("S12") });
       /* sotto 30 la scheda raccomanda la metà della dose iniziale: la 49/51 qui non si propone (4.2). Con un divieto della scheda non si parte da nessuna dose */
-      if (!(s.egfr !== null && s.egfr < 30) && !(s.pas !== null && s.pas < 100) && !(s.k !== null && s.k > 5.4)) a.push({ g:"info", t:"Da quale dose si parte" + sup("S13") + ": <b>49/51 mg ×2/die</b> se prendeva un ACE-inibitore o un sartano a dose piena; <b>24/26 mg ×2/die</b> se la dose non era piena; l'una o l'altra, secondo il quadro clinico, se non ne prendeva: qui la scheda tecnica raccomanda 24/26" + rcpA("4.2") + (s.pas !== null && s.pas >= 100 && s.pas <= 110 ? ". Con PAS fra 100 e 110 mmHg la fonte considera la partenza ridotta" : "") });
+      if (!(s.egfr !== null && s.egfr < 30) && !arniFermo(s)) a.push({ g:"info", t:"Da quale dose si parte" + sup("S13") + ": <b>49/51 mg ×2/die</b> se prendeva un ACE-inibitore o un sartano a dose piena; <b>24/26 mg ×2/die</b> se la dose non era piena; l'una o l'altra, secondo il quadro clinico, se non ne prendeva: qui la scheda tecnica raccomanda 24/26" + rcpA("4.2") + (s.pas !== null && s.pas >= 100 && s.pas <= 110 ? ". Con PAS fra 100 e 110 mmHg la fonte considera la partenza ridotta" : "") });
     }
     if (mol && FARMACI[mol].cl === "acei" && !avvio) a.push({ g:"info", t:"Se poi si passa all'ARNI: almeno <b>36 ore</b> dopo l'ultima dose dell'ACE-inibitore, per il rischio di angioedema" + pag("p. 33") + sup("S12") });
-    if (arni && s.egfr !== null && s.egfr >= 30 && s.egfr <= 60) a.push({ g:"info", t:"eGFR 30–60: partenza ridotta opzionale <b>24/26 mg ×2/die</b>" + pag("Tab. 11, nota c, p. 37") });
-    else if (arni && avvio && s.egfr !== null && s.egfr < 30 && s.egfr >= 15 && !(s.pas !== null && s.pas < 100) && !(s.k !== null && s.k > 5.4)) a.push({ g:"info", t:"Se lo specialista decide di sì, si parte da <b>24/26 mg ×2/die</b>: sotto 30 la scheda tecnica raccomanda la metà della dose iniziale" + rcpA("4.2") + ", e nella malattia renale cronica anche la ESC considera la partenza ridotta" + sup("S13") });
+    if (arni && s.egfr !== null && s.egfr >= 30 && s.egfr <= 60 && !(avvio && arniFermo(s))) a.push({ g:"info", t:"eGFR 30–60: partenza ridotta opzionale <b>24/26 mg ×2/die</b>" + pag("Tab. 11, nota c, p. 37") });
+    else if (arni && avvio && s.egfr !== null && s.egfr < 30 && !arniFermo(s)) a.push({ g:"info", t:"Se lo specialista decide di sì, si parte da <b>24/26 mg ×2/die</b>: sotto 30 la scheda tecnica raccomanda la metà della dose iniziale" + rcpA("4.2") + ", e nella malattia renale cronica anche la ESC considera la partenza ridotta" + sup("S13") });
     if (arni && s.egfr !== null && s.egfr < 15) a.push({ g:"avviso", t:"eGFR sotto 15: nella malattia renale terminale la scheda tecnica non raccomanda l'ARNI" + rcpA("4.2 e 4.4") });
     return a;
   }
@@ -1000,6 +1005,7 @@ html.js.motore-ko #nomotore{display:block}
           ? "con eGFR sotto 30 la scheda tecnica non dà una dose: è controindicato" + pgs("scheda tecnica 4.3") + ". La ESC 2026 scrive 25 mg/die, poi 50 mg/die" + pgs(d.pag)
           : s.egfr === null ? "dose iniziale <b>25 mg/die</b>, target <b>50 mg/die</b>; con eGFR fra 30 e 60 si parte da 25 mg a giorni alterni, e sotto 50 non si va oltre 25 mg/die" + pgs("scheda tecnica 4.2") + ". La ESC 2026 scrive 25 mg/die, poi 50 mg/die, senza guardare l'eGFR" + pgs(d.pag)
           : "dose iniziale " + dose(mol, pa) + ", target " + dose(mol, t) + pgs("scheda tecnica 4.2") + (s.egfr <= 60 ? ". La ESC 2026 scrive 25 mg/die, poi 50 mg/die, senza guardare l'eGFR" + pgs(d.pag) : pgs(d.pag))) + "</div>";
+      else if (!noInd && mol === "arni" && avvio && arniFermo(s)) html += '<div class="rx-stato">' + d.nome + " — con questi valori non c'è una dose di partenza: il motivo è qui sotto.</div>";
       else if (!noInd && mol === "arni" && avvio && s.egfr !== null && s.egfr < 30) html += '<div class="rx-stato">' + d.nome + " — con eGFR sotto 30 la scheda tecnica raccomanda di partire dalla metà, <b>24/26 mg ×2/die</b>" + pgs("scheda tecnica 4.2") + ". La Tab. 11 scrive " + dose(mol, pa) + ", target " + dose(mol, t) + pgs(d.pag) + "</div>";
       else if (!noInd && mol === "spironolattone" && s.egfr !== null && s.egfr < 30) html += '<div class="rx-stato">' + d.nome + " — con eGFR sotto 30 la scheda tecnica non lo ammette: è controindicato" + pgs("scheda tecnica 4.3") + ". La ESC 2026 scrive " + dose(mol, pa) + ", poi " + dose(mol, t) + pgs(d.pag) + "</div>";
       else if (!noInd) html += '<div class="rx-stato">' + d.nome + " — dose iniziale " + (pa ? dose(mol, pa) : "—") + ", target " + (t ? dose(mol, t) : "—") + pgs(fine && s.renale ? "scheda tecnica 4.2, schema del rene" : d.pag) + "</div>";
@@ -1087,14 +1093,19 @@ html.js.motore-ko #nomotore{display:block}
           + (seSint && passo.indexOf(seSint) === 0 ? " Se lo sta già prendendo e i sintomi sono passati con la cura: " + passo.slice(seSint.length) : " Se lo sta già prendendo: " + passo);
       }
       /* il titolo dice già un limite a chi lo prende: a chi l'ha fermo da pochi giorni serve sapere che, coi valori di oggi, non riparte */
-      else if (!avvio && s.sosp14 && stop && classe !== "bb" && !bbNo && !strani.length && !d.fissa
-        && (classe === "raas" ? reneRaas(s, mol, true) : reneMra(s, mol, true, null)).some(function (x) { return x.b === "stop"; }))
-        passo += " <b>Se è ancora fermo, non si riavvia.</b>";
+      else if (!avvio && s.sosp14 && stop && classe !== "bb" && !bbNo && !strani.length && !d.fissa) {
+        /* la tosse non conta: riprendere l'ACE-inibitore fa parte della prova (S11). Con l'ARNI ed eGFR 15–19 il divieto è «senza lo
+           specialista». Il potassio fra 5.0 e 5.5 col finerenone vieta l'inizio, non la ripresa dopo uno stop per il potassio (4.2, Tab. 4) */
+        var dv = (classe === "raas" ? reneRaas(s, mol, true) : reneMra(s, mol, true, null)).filter(function (x) { return x.b === "stop" && !x.tosse; }),
+          fr = dv.filter(function (x) { return !x.kIni; });
+        if (fr.length) passo += fr.every(function (x) { return x.conSpec; }) ? " <b>Se è ancora fermo, non si riavvia senza lo specialista.</b>" : " <b>Se è ancora fermo, non si riavvia.</b>";
+        else if (dv.length) passo += " <b>Se è ancora fermo, con il potassio sopra 5.0 non si riavvia, a meno che lo stop fosse per il potassio: la regola è nell'ultima riga.</b>";
+      }
       html += '<div class="rx-passo">→ ' + passo + "</div>";
       if (avvio) html += '<div class="rx-stato">Se lo prende già, scrivi la dose nel passo 2: il consiglio cambia.</div>';
       if (manca.length && !mancaDetto && !bbNo && !noInd) html += nota("", "<b>Mancano dei dati:</b> " + mancaV.toLowerCase() + "anche " + mancaT + ".");
       if (no40 && !stop && !noInd) html += nota("", "La compressa da 40 mg di finerenone è autorizzata ma <b>non in commercio in Italia</b>" + pgs("AIFA, 24/12/2026") + ". La scheda tecnica non dice se due compresse da 20 la sostituiscono: decide il centro.");
-      if (d.nota && !bbNo && !noInd && !((mol === "spironolattone" || (mol === "arni" && avvio)) && s.egfr !== null && s.egfr < 30)) html += '<div class="rx-stato">' + d.nota + "</div>";
+      if (d.nota && !bbNo && !noInd && !((mol === "spironolattone" || (mol === "arni" && avvio)) && s.egfr !== null && s.egfr < 30) && !(mol === "arni" && avvio && arniFermo(s))) html += '<div class="rx-stato">' + d.nota + "</div>";
     }
 
     if (asint && mol && !avvio) html += nota("info", forse
